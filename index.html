@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Naftalan Health Connect</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+    .header { background: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .form { background: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+    button { background: #007bff; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 16px; }
+    button:hover { background: #0056b3; }
+    .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; font-weight: 600; }
+    tr:hover { background: #f8f9fa; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .badge-budget { background: #e3f2fd; color: #1976d2; }
+    .badge-standard { background: #e8f5e9; color: #388e3c; }
+    .badge-premium { background: #fff3e0; color: #f57c00; }
+    .badge-luxury { background: #f3e5f5; color: #7b1fa2; }
+    .status-new { color: #666; }
+    .status-qualified { color: #388e3c; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🏥 Naftalan Health Connect</h1>
+    <p>Lead Management Dashboard</p>
+  </div>
+
+  <div class="form">
+    <h3>➕ Yeni Lead Əlavə Et</h3>
+    <form id="leadForm" class="form-grid">
+      <textarea id="user_query" placeholder="Sual / Tələb..." rows="2" required></textarea>
+      <select id="detected_language">
+        <option value="az">Azərbaycan</option>
+        <option value="ru">Rus</option>
+        <option value="en">İngilis</option>
+        <option value="tr">Türk</option>
+        <option value="de">Alman</option>
+      </select>
+      <select id="intent">
+        <option value="search">Axtarış</option>
+        <option value="book">Rezervasiya</option>
+        <option value="info">Məlumat</option>
+        <option value="emergency">Təcili</option>
+      </select>
+      <input type="number" id="intent_score" placeholder="Score (1-10)" min="1" max="10">
+      <select id="tier">
+        <option value="budget">Budget</option>
+        <option value="standard" selected>Standard</option>
+        <option value="premium">Premium</option>
+        <option value="luxury">Luxury</option>
+      </select>
+      <input type="number" id="estimated_package_usd" placeholder="Paket Dəyəri ($)" step="0.01">
+      <input type="number" id="partner_price" placeholder="Partner Qiyməti" step="0.01">
+      <select id="currency">
+        <option value="USD">USD</option>
+        <option value="AZN">AZN</option>
+        <option value="EUR">EUR</option>
+      </select>
+      <select id="payment_method">
+        <option value="Stripe">Stripe</option>
+        <option value="ePoint">ePoint</option>
+      </select>
+      <input type="number" id="hidden_commission" placeholder="Gizli Komissiya ($)" step="0.01">
+      <select id="status">
+        <option value="new" selected>New</option>
+        <option value="contacted">Contacted</option>
+        <option value="qualified">Qualified</option>
+        <option value="converted">Converted</option>
+      </select>
+      <button type="submit" style="grid-column: 1 / -1;">💾 Yadda Saxla</button>
+    </form>
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Sual</th><th>Dil</th><th>Score</th><th>Tier</th>
+          <th>Paket ($)</th><th>Partner ($)</th><th>Komissiya ($)</th><th>Status</th><th>Tarix</th>
+        </tr>
+      </thead>
+      <tbody id="leadsTableBody"><tr><td colspan="10" style="text-align:center;">Yüklənir...</td></tr></tbody>
+    </table>
+  </div>
+
+  <script>
+    // ✅ SƏNİN MƏLUMATLARIN:
+    const SUPABASE_URL = 'https://nvstongekmqjtqsxukyq.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_9M4RDA6jtavOkAbHkP2GQQ_5nq-p0bZ';
+    
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function loadLeads() {
+      const { data, error } = await supabase
+        .from('leads')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      
+      if (error) {
+        console.error('Xəta:', error);
+        document.getElementById('leadsTableBody').innerHTML = `<tr><td colspan="10" style="text-align:center;color:red;">Xəta: ${error.message}</td></tr>`;
+        return;
+      }
+
+      const tbody = document.getElementById('leadsTableBody');
+      tbody.innerHTML = '';
+      
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">Hələlik lead yoxdur</td></tr>';
+        return;
+      }
+
+      data.forEach(lead => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><small>${lead.id?.slice(0,8) || ''}...</small></td>
+          <td>${lead.user_query?.slice(0,30) || ''}${lead.user_query?.length > 30 ? '...' : ''}</td>
+          <td>${lead.detected_language || '-'}</td>
+          <td><strong>${lead.intent_score || '-'}</strong></td>
+          <td><span class="badge badge-${lead.tier || 'standard'}">${lead.tier || '-'}</span></td>
+          <td>$${lead.estimated_package_usd || '-'}</td>
+          <td>${lead.partner_price || '-'} ${lead.currency || ''}</td>
+          <td style="color:#388e3c;font-weight:500;">$${lead.hidden_commission || '0'}</td>
+          <td><span class="status-${lead.status || 'new'}">${lead.status || 'new'}</span></td>
+          <td><small>${lead.created_at ? new Date(lead.created_at).toLocaleDateString('az') : '-'}</small></td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    document.getElementById('leadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      const originalText = btn.textContent;
+      btn.textContent = 'Yadda saxlanılır...';
+      btn.disabled = true;
+
+      const { error } = await supabase.from('leads').insert([{
+        user_query: document.getElementById('user_query').value,
+        detected_language: document.getElementById('detected_language').value,
+        intent: document.getElementById('intent').value,
+        intent_score: parseInt(document.getElementById('intent_score').value) || null,
+        tier: document.getElementById('tier').value,
+        estimated_package_usd: parseFloat(document.getElementById('estimated_package_usd').value) || null,
+        partner_price: parseFloat(document.getElementById('partner_price').value) || null,
+        currency: document.getElementById('currency').value,
+        payment_method: document.getElementById('payment_method').value,
+        hidden_commission: parseFloat(document.getElementById('hidden_commission').value) || null,
+        status: document.getElementById('status').value
+      }]);
+
+      if (error) {
+        alert('Xəta: ' + error.message);
+      } else {
+        alert('✅ Lead uğurla yadda saxlanıldı!');
+        e.target.reset();
+        loadLeads();
+      }
+      
+      btn.textContent = originalText;
+      btn
