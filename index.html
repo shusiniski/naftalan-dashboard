@@ -92,13 +92,14 @@
   </div>
 
   <script>
+    // ✅ DÜZGÜN: supabaseClient adı istifadə et
     const SUPABASE_URL = 'https://nvstongekmqjtqsxukyq.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_9M4RDA6jtavOkAbHkP2GQQ_5nq-p0bZ';
     
-    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     async function loadLeads() {
-      const { data, error } = await supabase
+      const { data, error } = await supabaseClient
         .from('leads')
         .select('*')
         .order('created_at', { ascending: false })
@@ -143,7 +144,7 @@
       btn.textContent = 'Yadda saxlanılır...';
       btn.disabled = true;
 
-      const { error } = await supabase.from('leads').insert([{
+      const { error } = await supabaseClient.from('leads').insert([{
         user_query: document.getElementById('user_query').value,
         detected_language: document.getElementById('detected_language').value,
         intent: document.getElementById('intent').value,
