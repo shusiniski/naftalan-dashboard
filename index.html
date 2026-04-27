@@ -92,7 +92,6 @@
   </div>
 
   <script>
-    // ✅ SƏNİN MƏLUMATLARIN:
     const SUPABASE_URL = 'https://nvstongekmqjtqsxukyq.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_9M4RDA6jtavOkAbHkP2GQQ_5nq-p0bZ';
     
@@ -167,4 +166,11 @@
       }
       
       btn.textContent = originalText;
-      btn
+      btn.disabled = false;
+    });
+
+    // Səhifə yüklənəndə lead-ləri göstər
+    loadLeads();
+  </script>
+</body>
+</html>
